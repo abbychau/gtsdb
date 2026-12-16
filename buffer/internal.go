@@ -386,7 +386,13 @@ func readFiledDataPoints(id string, startTime int64, endTime int64) []models.Dat
 		return nil
 	}
 
-	dataPoints := make([]models.DataPoint, 0, (endOffset-startOffset)/16)
+	// Bound preallocation: endOffset covers the whole remaining file, which can
+	// be millions of points (hundreds of MB) even when the query ends much earlier.
+	prealloc := int((endOffset - startOffset) / 16)
+	if prealloc > 32768 {
+		prealloc = 32768
+	}
+	dataPoints := make([]models.DataPoint, 0, prealloc)
 	buf := make([]byte, 64*1024)
 	pos := startOffset
 	for pos < endOffset {
